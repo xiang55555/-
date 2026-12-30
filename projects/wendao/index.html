@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>问道长生 · 轮盘修仙模拟器</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<div id="land"></div>
+<div id="embers" aria-hidden="true"></div>
+<nav>
+  <button id="sound" title="音效" aria-label="音效"></button>
+  <button id="help" title="玩法说明" aria-label="玩法说明"></button>
+  <button id="settings" title="AI 设置" aria-label="AI 设置"></button>
+  <button id="full" title="切换全屏" aria-label="切换全屏"></button>
+</nav>
+<main id="home">
+  <div class="intro">
+    <div class="eyebrow"><i></i>轮盘修仙模拟器<i></i></div>
+    <h1>问道<span>长生</span><b>修仙</b></h1>
+    <p>一转一因果，万象皆由心</p>
+    <div class="actions">
+      <button class="start" id="start">开始游戏</button>
+      <button id="continue" hidden>继续修行</button>
+      <button id="setup">绑定 AI 接口</button>
+    </div>
+  </div>
+  <footer>问道长生　·　电脑测试版　v0.1</footer>
+</main>
+<main id="game" hidden>
+  <header><button id="homeBtn" title="返回标题">问道长生</button><div id="health"></div><div id="tags"></div></header>
+  <div class="board">
+    <div class="arena">
+      <div id="place"></div>
+      <button id="wheel" aria-label="转动轮盘"></button>
+      <div class="wheelbar"><span id="wheelTip"></span><button id="odds">本回合概率 ›</button></div>
+    </div>
+    <aside class="paper">
+      <div class="between"><h2>修行录</h2><span id="turn"></span></div>
+      <div id="level"></div>
+      <div id="stats"></div>
+      <button id="bag" class="wide"></button>
+      <div class="between"><h3>山海奇闻</h3><button class="link" id="leads">全部线索 ›</button></div>
+      <div id="lead"></div>
+    </aside>
+    <section class="paper" id="story">
+      <div class="between"><h2 id="chapter"></h2><button id="history" class="link">前尘回顾 ›</button></div>
+      <div id="narrative" aria-live="polite"></div>
+      <div id="decide"></div>
+    </section>
+  </div>
+</main>
+<dialog id="dialog"><div class="between"><h2 id="heading"></h2><button id="close" aria-label="关闭">×</button></div><div id="body"></div></dialog>
+<div id="toast" role="status"></div>
+<script src="engine.js"></script>
+<script src="wheel.js"></script>
+<script src="app.js"></script>
+</body></html>
