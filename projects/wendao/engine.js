@@ -62,10 +62,42 @@ const Game = (() => {
   ]
   const fresh = (w=Math.floor(Math.random()*2)) => ({
     w, turn:0, hp:100, xp:0, coins:3, base:{根骨:5,悟性:5,剑意:5,气运:5},
-    bag:{回春丹:2,凝神散:1,护身符:1,青竹剑:1}, gear:['青竹剑'], used:'', legacy:'', paths:[0,0,0,0,0], route:-1, memories:{}, offset:Math.floor(Math.random()*5),
+    bag:{回春丹:2,凝神散:1,护身符:1,青竹剑:1}, gear:['青竹剑'], used:'', legacy:'', paths:[0,0,0,0,0], route:-1, memories:{}, discovered:{}, offset:Math.floor(Math.random()*5),
     log:[], counts:sectors.map(()=>0), roll:null, end:''
   })
   const world = s=>worlds[s.w]
+  const phases=['清晨','上午','午后','黄昏','入夜','深夜']
+  const time=s=>'第 '+(1+Math.floor(s.turn/6))+' 日 · '+phases[s.turn%6]
+  // These windows repeat every day. Only the local encounter is gated.
+  const daylight=[0,1,2], evening=[3,4,5]
+  const windows={暮市:evening,灯后巷:evening,枯井旁:daylight,云关擂台:daylight,
+    月影泉:evening,沉月窟:evening,无灯港:[4,5,0],碎贝湾:daylight}
+  const inSeason=(s,step)=>windows[step.meet.place]?.includes(s.turn%6)??true
+  const whispers=[
+    ['山中明明无花，水上却有人捞红。','日头偏西，收摊的人反倒多摆出一副碗筷。','趁日头还在，井边总有个孩子等人。','天光正好，山巅传来木头相击的声响。','旧市的青石板上，有一小串湿脚印。'],
+    ['潮声听久了，竟像有人在轻轻叹息。','天一亮，采珠人就绕着那片礁石走。','有渔夫用冷海水煮熟了一尾鱼。','日色一暗，泉中便有墨迹浮起。','更深露重，直到天明，岸边总多出一条缆绳。']
+  ]
+  function journal(s){
+    return threads[s.w].flatMap(({name,steps},id)=>{
+      const known=s.discovered?.[id],step=steps[s.paths[id]]
+      if(known===undefined&&!s.paths[id])return []
+      const vague=!s.paths[id]&&s.turn===known
+      return [{id,name:vague?'沿途耳闻':name,turn:known??0,
+        tip:!step?'此事已了。':vague?whispers[s.w][id]:step.tip}]
+    }).sort((a,b)=>b.turn-a.turn)
+  }
+  function discover(s){
+    s.discovered??={}
+    let id=s.route
+    if(id<0){
+      const hidden=pending(s).filter(t=>s.discovered[t.id]===undefined&&!s.paths[t.id])
+      const match=hidden.filter(t=>t.step.rolls.includes(s.roll))
+      const pool=match.length?match:hidden
+      if(!pool.length||(!match.length&&s.turn%2))return
+      id=pool[(s.offset+s.turn)%pool.length].id
+    }
+    s.discovered[id]=s.turn+1
+  }
   const tide = s=>world(s).tides[Math.floor(s.turn/3)%3]
   const attr = (s,k)=>s.base[k]+s.gear.reduce((n,g)=>n+(items[g][k]||0),0)+(k==='悟性'&&s.used==='凝神散'?2:0)
   const max = s=>75+5*attr(s,'根骨')
@@ -111,14 +143,14 @@ const Game = (() => {
       ]),
       thread('狐灯夜市',[
         step([5,7],'暮市收摊后，还有一盏灯倒着亮。卖糖人的老叟说，那是给迷路的客人留的。',event('暮市','戴狐狸面具的孩子用一盏灯换一个故事。','说凡间旧事',{气运:1,狐灯:1},'教他御剑',{剑意:1,狐灯:1})),
-        step([0,4,6],'灯下只有你一人，墙上却挤满了小小的影子，都在叩同一块砖。',event('灯后巷','灯中百年困住的一家狐灵等你引路。','引魂还乡',{气运:3,护身符:1},'点灯镇巷',{根骨:2,灵石:6}))
+        step([0,4,6],'暮色四合，灯下只有你一人，墙上却挤满了小小的影子，都在叩同一块砖。',event('灯后巷','灯中百年困住的一家狐灵等你引路。','引魂还乡',{气运:3,护身符:1},'点灯镇巷',{根骨:2,灵石:6}))
       ]),
       thread('药王旧圃',[
-        step([2,3],'药王走后，满园草木都枯了。偏是那口干井，年年春天都熏得人发困。',event('枯井旁','药童守着一畦枯苗，唯有井中还闻得到药香。','下井寻泉',{受伤:10,回春丹:2},'借雨润田',{悟性:1,凝神散:1})),
+        step([2,3],'药王走后，满园草木都枯了。日光照进院子，偏是那口干井，年年春天都熏得人发困。',event('枯井旁','药童守着一畦枯苗，唯有井中还闻得到药香。','下井寻泉',{受伤:10,回春丹:2},'借雨润田',{悟性:1,凝神散:1})),
         step([1,2,5],'今早，药童把脉枕放在花下。他说师父快醒了。',event('万寿圃','药王从花中醒来，愿为你开一次炉。','炼丹济乡',{气运:2,修为:12},'炼骨洗髓',{根骨:3,疗伤:35}))
       ]),
       thread('云关问剑',[
-        step([1,4],'云关的木桩上多了一道新痕。守关弟子每日拂去积雪，独独留着那一处。',event('云关擂台','守关弟子以木剑邀战。','攻他下盘',{剑意:2,受伤:12},'先守三招',{根骨:1,修为:8})),
+        step([1,4],'白日里，云关的木桩上多了一道新痕。守关弟子每日拂去积雪，独独留着那一处。',event('云关擂台','守关弟子以木剑邀战。','攻他下盘',{剑意:2,受伤:12},'先守三招',{根骨:1,修为:8})),
         step([3,4,7],'关主留下半句偈子：“手中无刃时，可还听得见鞘中风鸣？”',event('青云关','关主请你以最后一招了结两宗恩怨。','以钝破锐',{剑意:3,受伤:14},'折剑言和',{气运:2,松风佩:1}),s=>attr(s,'剑意')>=6)
       ]),
       thread('纸上山河',[
@@ -131,7 +163,7 @@ const Game = (() => {
         step([0,3,7],'渔翁说，人人都听得见潮起潮落。能听见两声潮水之间那一声的，才见过海底的星。',event('潮汐阵','阵纹在脚下倒转，你看清了破阵的时机。','逆转星轨',{传承:'星罗阵经',星纹佩:1,悟性:2},'开城济世',{传承:'沧海真诀',修为:24,气运:2}),s=>attr(s,'悟性')>=7)
       ]),
       thread('孤鲸长歌',[
-        step([5,2],'碎贝湾的采珠人近来不敢唱歌。每唱一句，礁石背后就有人哭着学一句。',event('碎贝湾','幼鲸被一张灵网缚住，发出哀鸣。','割破渔网',{剑意:1,受伤:7},'轻声安抚',{悟性:1,气运:1})),
+        step([5,2],'碎贝湾的采珠人近来白日也不敢唱歌。每唱一句，礁石背后就有人哭着学一句。',event('碎贝湾','幼鲸被一张灵网缚住，发出哀鸣。','割破渔网',{剑意:1,受伤:7},'轻声安抚',{悟性:1,气运:1})),
         step([0,5,7],'鲸歌从脚下传来。低头望去，海里有一片开满花的夜空。',event('鲸落渊','鲸母带你看见海底发光的古树。','采一枝珊瑚',{灵石:7,气运:1},'与古树共鸣',{根骨:2,修为:16}))
       ]),
       thread('天火铸星',[
@@ -139,11 +171,11 @@ const Game = (() => {
         step([1,6,3],'老匠人封炉多年。今晨他忽然叫徒弟备下两盆水，一盆盛月，一盆盛灰。',event('地心炉','炉火将陨铁分成一清一浊两团。','清气铸佩',{星纹佩:1,悟性:1},'浊气锻剑',{沧浪剑:1,剑意:2}))
       ]),
       thread('月宫来信',[
-        step([3,1],'月影泉的水舀进碗里，竟浮出半行娟秀小字。风一吹，便洇开了。',event('月影泉','月光化作求救的字迹，署名是失踪的鲛女。','以血回信',{受伤:9,气运:2},'推算方位',{悟性:1,凝神散:1})),
+        step([3,1],'月上枝头，月影泉的水舀进碗里，竟浮出半行娟秀小字。风一吹，便洇开了。',event('月影泉','月光化作求救的字迹，署名是失踪的鲛女。','以血回信',{受伤:9,气运:2},'推算方位',{悟性:1,凝神散:1})),
         step([4,2,0],'信纸上粘着细碎的蚌粉。每当月亮沉入海里，纸缝间就漏出一声轻叹。',event('沉月窟','鲛女的歌声困在蚌壳中，正逐渐消散。','破壳救人',{受伤:12,剑意:2,灵石:5},'合唱归潮曲',{悟性:2,护身符:2}))
       ]),
       thread('雾港迷航',[
-        step([0,7],'无灯港有条不收船钱的渡船。上岸的人都说，没见过掌舵的。',event('无灯港','空船上放着一本会自己翻页的航海志。','登船掌舵',{根骨:1,灵石:3},'默记航线',{悟性:2})),
+        step([0,7],'从夜深到破晓，无灯港有条不收船钱的渡船。上岸的人都说，没见过掌舵的。',event('无灯港','空船上放着一本会自己翻页的航海志。','登船掌舵',{根骨:1,灵石:3},'默记航线',{悟性:2})),
         step([4,5,6],'雾里传来报时的钟声。船工脸色发白，说这已是今夜第九次子时了。',event('白雾海','消失多年的船队困在一刻钟的循环里。','斩碎船钟',{剑意:2,修为:14},'引众人跳海',{气运:3,受伤:12}))
       ])
     ]
@@ -153,14 +185,13 @@ const Game = (() => {
   function options(s){
     const list=world(s).events[s.roll]
     const regular=list[s.counts[s.roll]%list.length]
-    const extra=pending(s).filter(t=>t.step.rolls.includes(s.roll)&&t.step.when(s))
+    const extra=pending(s).filter(t=>t.step.rolls.includes(s.roll)&&t.step.when(s)&&inSeason(s,t.step))
     return [{name:'随缘',meet:regular,id:-1},...extra.map(t=>({...t,meet:t.step.meet}))]
   }
   const hint=s=>{
-    const open=pending(s)
-    if(!open.length)return '此界奇闻尽收录，仍可自由游历。'
-    const t=open.find(t=>s.paths[t.id])||open[(s.turn+s.offset)%open.length]
-    return t.name+' · '+t.step.tip
+    const entry=journal(s).find(e=>threads[s.w][e.id].steps[s.paths[e.id]])
+    if(entry)return entry.name+' · '+entry.tip
+    return pending(s).length?'行囊里有一本空白的见闻录。走得远了，纸上自会有字。':'此界奇闻尽收录，仍可自由游历。'
   }
   // The AI picks two outcomes and authors their actual actions. Never execute
   // model-supplied item names, numbers, markup or state patches.
@@ -250,6 +281,7 @@ const Game = (() => {
       s.memories[s.route]=e.place+'·'+choice
       changes.push(threads[s.w][s.route].name+' · '+(threads[s.w][s.route].steps[s.paths[s.route]]?'待续':'已了'))
     }else s.counts[s.roll]++
+    discover(s)
     s.route=-1
     s.plan=null
     s.roll=null
@@ -261,7 +293,7 @@ const Game = (() => {
   }
   function packet(s,result,intent=''){
     return {
-      界:world(s).name+'，'+world(s).lore,天象:tide(s).slice(0,2),状态:s.hp<max(s)*.4?'重伤':undefined,回合:result?s.turn+1:0,
+      时间:time(s),界:world(s).name+'，'+world(s).lore,天象:tide(s).slice(0,2),状态:s.hp<max(s)*.4?'重伤':undefined,回合:result?s.turn+1:0,
       境:rank(s),气血:s.hp+'/'+max(s),修为:s.xp,灵石:s.coins,
       ...Object.fromEntries(Object.keys(stats).map(k=>[k,attr(s,k)])),
       装备:s.gear,传承:s.legacy||undefined,本次用:s.used||undefined,
@@ -271,6 +303,6 @@ const Game = (() => {
         {开局:'初入此界，描写眼前风物，留下开放的探索空间，不指定任务'})
     }
   }
-  return {odds,landing,planning,parsePlan,threads,pending,options,worlds,sectors,stats,items,fresh,world,tide,attr,max,rank,hint,encounter,equip,settle,packet}
+  return {time,phases,inSeason,journal,odds,landing,planning,parsePlan,threads,pending,options,worlds,sectors,stats,items,fresh,world,tide,attr,max,rank,hint,encounter,equip,settle,packet}
 })()
 if(typeof module!=='undefined')module.exports=Game

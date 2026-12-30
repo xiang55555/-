@@ -40,6 +40,7 @@ for(const w of [0,1]){
       let s=g.fresh(w)
       if(w===1&&id===0)s.used='凝神散'
       for(const [i,step] of t.steps.entries()){
+        while(!g.inSeason(s,step))s.turn++
         for(const roll of step.rolls){
           s.roll=roll
           assert.ok(g.options(s).some(o=>o.id===id))
@@ -153,5 +154,46 @@ test('奇闻线索不直接列出属性、数值、指定落点或道具',()=>{
   for(const world of g.threads)for(const thread of world)for(const {tip} of thread.steps){
     assert.doesNotMatch(tip,/\d|达标|要求|属性/)
     assert.ok(!forbidden.some(k=>tip.includes(k)),tip)
+  }
+})
+
+test('开局无剧透，沿途耳闻在探索后逐步变得清晰',()=>{
+  for(const w of [0,1]){
+    const s=g.fresh(w)
+    s.roll=0
+    assert.deepEqual(g.journal(s),[])
+    const first=g.settle(s,0).s
+    const [rumor]=g.journal(first)
+    assert.equal(rumor.name,'沿途耳闻')
+    assert.equal(g.journal(first).length,1)
+    assert.ok(!g.hint(first).includes(g.threads[w][rumor.id].name))
+    first.roll=1
+    const next=g.settle(first,1).s
+    const second=g.journal(next).find(e=>e.id===rumor.id)
+    assert.equal(second.name,g.threads[w][rumor.id].name)
+    assert.notEqual(second.tip,rumor.tip)
+    assert.equal(g.journal(s).length,0)
+  }
+})
+test('时段逐回合推进并跨日，重试不推进时间',()=>{
+  const s=g.fresh(0)
+  s.turn=5;s.roll=5
+  const result=g.settle(s,0)
+  assert.equal(g.time(s),'第 1 日 · 深夜')
+  assert.equal(g.planning(s).时间,g.time(s))
+  assert.equal(g.packet(s,result).时间,g.time(s))
+  assert.equal(g.time(result.s),'第 2 日 · 清晨')
+  assert.equal(g.time(g.settle(s,0).s),g.time(result.s))
+})
+test('暮市黄昏才开，碎贝湾白天可遇，次日循环',()=>{
+  for(const [w,phases] of [[0,[3,4,5]],[1,[0,1,2]]]){
+    const s=g.fresh(w)
+    s.roll=5
+    for(let turn=0;turn<12;turn++){
+      s.turn=turn
+      const opts=g.options(s)
+      assert.equal(opts.some(o=>o.id===1),phases.includes(turn%6))
+      assert.equal(opts[0].id,-1)
+    }
   }
 })

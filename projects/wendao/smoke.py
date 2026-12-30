@@ -30,6 +30,10 @@ with sync_playwright() as a:
     p.fill('#secret', 'test-example')
     p.click('.primary')
     p.wait_for_selector('#game')
+    assert p.locator('#time').text_content() == '第 1 日 · 清晨'
+    p.click('#leads')
+    assert '纸页尚空' in p.locator('#body').text_content()
+    p.click('#close')
     p.click('#bag')
     p.click('[data-item="凝神散"]')
     p.click('#close')
@@ -65,6 +69,9 @@ with sync_playwright() as a:
     p.wait_for_selector('#game')
     assert p.evaluate('state.turn===1')
     p.set_viewport_size({'width': 1280, 'height': 720})
+    assert p.locator('#time').text_content() == '第 1 日 · 上午'
+    p.click('#time')
+    p.click('#close')
     p.click('#history')
     p.click('#close')
     p.click('#leads')
