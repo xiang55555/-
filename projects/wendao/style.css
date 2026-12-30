@@ -68,22 +68,15 @@ h3{font-size:17px;color:var(--teal)}
 #stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px}
 #stats button{display:flex;align-items:center;justify-content:space-between;border-bottom:1px dotted #94753c55;padding:4px 0}
 #stats b{font-size:19px;color:var(--red)}
-.wide,.primary,.choices button{background:var(--teal);border:1px solid #13433b;color:#fff3d6;padding:8px 20px;box-shadow:inset 0 0 0 2px #18554c,inset 0 0 0 3px #e4ca895c}
+.wide,.primary{background:var(--teal);border:1px solid #13433b;color:#fff3d6;padding:8px 20px;box-shadow:inset 0 0 0 2px #18554c,inset 0 0 0 3px #e4ca895c}
 .wide{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px auto;width:100%}
-.wide:hover,.primary:hover,.choices button:hover{background:#287065;color:#fff}
+.wide:hover,.primary:hover{background:#287065;color:#fff}
 .link{font-size:14px;color:#93542e}
 #lead{margin-top:8px;line-height:1.8}
 #story{grid-column:1/-1;align-self:end;min-height:166px;padding:19px 30px}
 #chapter{font-size:25px}
 #narrative{margin:8px auto;line-height:1.9;letter-spacing:.04em;overflow-wrap:anywhere}
 .token{color:var(--teal);background:#2758490b;border-color:#27584938;margin:0 8px 3px 0}
-.tabs,.choices{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.tabs button{padding:3px 10px;border-bottom:2px solid #b2916340}
-.tabs .active{color:var(--red);border-color:var(--red)}
-.choices{margin-top:12px}
-.choices button{font-size:15px}
-.choices button small{display:block;font:12px/1.5 sans-serif;color:#ffe5b4}
-.choices input{flex:1;min-width:180px}
 dialog{color:inherit;width:min(550px,85vw);padding:26px 32px;max-height:87vh}
 dialog::backdrop{background:#08272573;backdrop-filter:blur(5px)}
 dialog>.between{border-bottom:1px solid #a9814766;padding-bottom:10px;margin-bottom:16px}
@@ -104,22 +97,34 @@ input,select{display:block;width:100%;padding:9px 11px;border:1px solid #ac9168;
 .playing.sea #land{background-image:url(assets/sea.png);background-position:center top}
 .playing:not(.sea) #land{background-size:max(140vw,210vh) auto;background-position:left 33%}
 @media(max-height:780px){
-  #story:has(.choices){padding:12px 22px}
-  #story:has(.choices) #narrative{margin:3px auto}
-  .choices{margin-top:6px}
-  .choices button{padding:5px 14px}
   .arena{min-height:370px}
-  .board:has(.choices) #wheel{width:clamp(325px,49vh,390px)}
 }
 .wheelbar{display:flex;align-items:center;gap:10px;margin-top:6px}
 #wheelTip{margin-top:0}
 #odds{font-size:14px;color:#773d20;background:#fff1d8e8;padding:4px 10px;border:1px solid #ae803c}
 #odds:hover{background:#fff7e8}
-.choices button{max-width:35%;overflow-wrap:anywhere}
 #time{font-size:16px;letter-spacing:.06em;color:#f4dca1;white-space:nowrap}
 #time:hover{color:white}
 @media(max-width:1280px){
  header{gap:1.5vw;padding-left:2vw}
  #tags{gap:4px;max-width:calc(100vw - 720px);flex-wrap:wrap}
  #tags button{padding:2px 6px;font-size:13px}
+}
+.intro-links{display:flex;align-items:center;justify-content:center}
+.intro-links button,#setup{font:16px var(--serif);letter-spacing:.06em;padding:2px 15px}
+#book{border-left:1px solid #96744290}
+#tags{flex:1;flex-wrap:wrap;max-height:68px;overflow:auto;gap:4px}
+#tags button{padding:2px 7px;font-size:13px}
+header{padding-right:calc(225px + 2.6vw);gap:1.6vw}
+.dot{display:inline-block;vertical-align:middle;height:11px;width:11px;border-radius:50%;margin-right:6px}
+.growth{background:#367d56}
+.loot{background:#dda02b}
+.mixed{background:#939f28}
+.risk{background:#bd453d}
+#level .warn{float:right}
+#outcome{display:flex;flex-wrap:wrap;align-items:center}
+@media(max-width:1140px){
+  #tags button{font-size:12px;padding:2px 4px}
+  #homeBtn{font-size:26px}
+  #health{width:145px}
 }

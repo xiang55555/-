@@ -1,38 +1,66 @@
-"""Browser smoke test with simulated AI, including malformed output and rate limiting."""
+"""Exercise both the source tree and the standalone build with intercepted AI calls."""
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+import json
+import os
+import shutil
+import sys
 import threading
+from playwright.sync_api import sync_playwright
+
 server = ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
-import json, sys, shutil
-from playwright.sync_api import sync_playwright
 with sync_playwright() as a:
-    b = a.chromium.launch(executable_path=shutil.which('chromium'))
-    p = b.new_page(viewport={'width': 1440, 'height': 900})
-    errors = []
+    browser = a.chromium.launch(executable_path=shutil.which('chromium'))
+    p = browser.new_page(viewport={'width': 1440, 'height': 900})
+    p.set_default_timeout(10000)
+    errors, requests = [], []
     p.on('pageerror', lambda e: errors.append(str(e)))
-    reqs = []
+
+    def capture(name):
+        if os.getenv("PREVIEWS"):
+            p.wait_for_timeout(250)
+            p.screenshot(path=str(Path(os.environ["PREVIEWS"]) / (name+'.png')))
 
     def reply(r):
-        reqs.append(json.loads(r.request.post_data_json['messages'][1]['content']))
-        if len(reqs) == 2:
-            r.fulfill(json={'choices': [{'message': {'content': 'bad json'}}]})
-        elif '事件' in reqs[-1]:
-            acts = json.dumps({'events': [{'scene': '一枚碎玉在你脚边轻轻震动。远处的灯火逐一熄灭，风中传来熟悉的声音。', 'actions': [{'label': '拾起碎玉问路', 'pick': 1}, {'label': '借风循声追去', 'pick': 0}]} for e in reqs[-1]['事件']]}, ensure_ascii=False)
-            r.fulfill(json={'choices': [{'message': {'content': acts}}]})
-        elif len(reqs) == 4:
-            r.fulfill(status=429, body='busy')
+        data = json.loads(r.request.post_data_json['messages'][1]['content'])
+        requests.append(data)
+        if len(requests) == 2:
+            return r.fulfill(json={'choices': [{'message': {'content': 'bad json'}}]})
+        if len(requests) == 3:
+            return r.fulfill(status=429, body='busy')
+        turn = data['下一轮']
+        ids = [*turn['必选编号']]
+        if turn['数量'] == 6:
+            ids += [0, 6, 1, 4, 2][:6-len(ids)]
+        names = [turn['候选'][i][3] for i in ids]
+        if len(ids) == 2:
+            names = ['稳住心神','灵气散开']
+        if '本次行动' in data:
+            story = '你' + data['本次行动'] + '，再低头时，发现袖口沾着几粒金色的沙子。风从身后吹来，把沙子吹成了一条细线。'
         else:
-            r.fulfill(json={'choices': [{'message': {'content': '你踩着石阶拾级而上，山风卷走了最后一丝雾气。远处有个挑灯的老人，正对着你轻轻招手。'}}]})
+            story = '你刚踏上石阶，身后的小船就消失了。一个提着竹篮的孩子拦住你，指着前方岔路说：“昨晚我爹就是从这里走丢的。”'
+        plan = [[i, names[j], [4, 5, 2, 3, 1, 3][j]] for j, i in enumerate(ids)]
+        content = json.dumps(dict(story=story, wheel=plan), ensure_ascii=False)
+        r.fulfill(json={'choices': [{'message': {'content': content}}]})
+
     p.route('https://api.openai.com/**', reply)
     p.goto('http://127.0.0.1:' + str(server.server_port) + '/' + (sys.argv[1] if len(sys.argv) > 1 else 'index.html'))
     p.evaluate('document.fonts.ready')
+    capture('title02')
+    p.click('#book')
+    assert '第二人称' in p.locator('#body').inner_text()
+    p.click('#close')
     p.click('#start')
     p.fill('#secret', 'test-example')
     p.click('.primary')
     p.wait_for_selector('#game')
     assert p.locator('#time').text_content() == '第 1 日 · 清晨'
+    assert p.locator('.glyph').count() == 6
+    assert p.locator('#intent,[data-pick],.choices').count() == 0
+    capture('board02')
     p.click('#leads')
-    assert '纸页尚空' in p.locator('#body').text_content()
+    assert '还没记下' in p.locator('#body').text_content()
     p.click('#close')
     p.click('#bag')
     p.click('[data-item="凝神散"]')
@@ -46,21 +74,17 @@ with sync_playwright() as a:
     p.mouse.move(x + 140, y, steps=12)
     p.mouse.up()
     assert p.locator('#disc').get_attribute('transform') != 'rotate(0)'
-    p.wait_for_selector('#replan')
-    assert p.evaluate('state.roll!==null && state.turn===0')
-    p.click('#replan')
-    p.wait_for_selector('#intent')
-    assert p.locator('[data-pick="0"]').text_content().startswith('拾起碎玉问路')
-    p.click('#odds')
-    p.click('#close')
-    p.fill('#intent', '在林间高歌')
-    p.click('[data-pick="0"]')
-    p.wait_for_selector('#err:not(:empty)')
-    assert p.evaluate('state.turn===0 && state.bag.凝神散===1 && state.roll!==null')
-    p.click('[data-pick="0"]')
-    p.wait_for_selector('#decide .token')
-    assert reqs[1] == reqs[2] and reqs[3] == reqs[4] and (reqs[4]['意图'] == '在林间高歌') and (reqs[4]['本次用'] == '凝神散') and (reqs[4]['选择'] == '拾起碎玉问路')
-    assert p.evaluate('state.turn===1 && state.bag.凝神散===0 && state.roll===null')
+    p.wait_for_selector('#retry')
+    assert p.evaluate('state.roll!==null && state.turn===0 && state.bag.凝神散===1')
+    awarded = p.evaluate('state.plan[state.roll].reward.凝神散 || 0')
+    p.click('#retry')
+    p.wait_for_function("document.getElementById('narrative').textContent.includes('429')")
+    p.click('#retry')
+    p.wait_for_function('state.turn===1')
+    assert requests[1]==requests[2]==requests[3]
+    assert p.evaluate('state.buffs.凝神散===3 && state.roll===null')
+    assert p.evaluate('state.bag.凝神散') == awarded
+    assert '凝神散 · 3' in p.locator('#tags').inner_text()
     assert 'test-example' not in p.evaluate('JSON.stringify(localStorage)')
     p.reload()
     p.click('#continue')
@@ -70,15 +94,33 @@ with sync_playwright() as a:
     assert p.evaluate('state.turn===1')
     p.set_viewport_size({'width': 1280, 'height': 720})
     assert p.locator('#time').text_content() == '第 1 日 · 上午'
-    p.click('#time')
-    p.click('#close')
-    p.click('#history')
-    p.click('#close')
-    p.click('#leads')
-    p.click('#close')
-    p.click('#stats button')
-    p.click('#close')
-    p.click('#tags button')
-    p.click('#close')
-    print('errors', errors, 'packet count', len(reqs))
+    for selector in ['#time','#odds','#history','#leads','#stats button','#tags button']:
+        p.click(selector)
+        p.click('#close')
+    # Simulate a near-breakthrough save and guarantee the next two stops for UI coverage.
+    p.evaluate("""() => {
+      state.stage=1; state.xp=50;
+      state.plan=G.offers(state).map((o,i)=>({...o,label:i?'气息不稳':'收拢灵气',weight:1}));
+      paint();
+    }""")
+    assert p.locator('#hub').text_content() == '破境'
+    capture('challenge02')
+    p.evaluate("state.roll=0; resolveTurn()")
+    p.wait_for_function("state.turn===2")
+    assert p.locator('#hub').text_content() == '渡劫'
+    assert p.locator('.glyph').count()==2
+    p.evaluate("state.roll=0; resolveTurn()")
+    p.wait_for_function("state.turn===3")
+    assert p.evaluate('state.trial===null && state.stage===2')
+    p.evaluate('''() => {
+      state.stage=4;state.trial='雷劫'
+      state.plan=G.offers(state).map((o,i)=>({...o,label:i?'躲闪不及':'扛住天雷',weight:1}))
+      state.roll=0;return resolveTurn()
+    }''')
+    assert p.locator('#hub').text_content()=='终章'
+    assert p.evaluate('state.end')=='飞升上界'
+    p.click('#finish')
+    assert p.locator('#home').is_visible()
+    print('Browser errors', errors, 'requests', len(requests))
     assert not errors
+    browser.close()

@@ -1,3 +1,15 @@
+// Pick the unsteered angle uniformly, independently of the initial speed.
+// Integral of v0*(1-t/T)^2.35 gives distance = v0*T/3.35.
+function spinProfile(random=Math.random){
+  const velocity=850+random()*570
+  const distance=360*Math.round(velocity*4.65/3.35/360)+360*(random()-.5)
+  return {velocity,distance,duration:3350*distance/velocity}
+}
+function motion(profile,elapsed){
+  const left=1-Math.max(0,Math.min(1,elapsed/profile.duration))
+  return {distance:profile.distance*(1-left**3.35),speed:left**2.35,done:left===0}
+}
+if(typeof module!=='undefined')module.exports={spinProfile,motion}
 const Wheel = (host, tick, onStop) => {
   const motifs=[
     'M2 34 14 9l5 8 6-14 14 31ZM10 20l5-2 3 4 4-2 5 3 3-7M6 34l9-7 7 7',
@@ -15,7 +27,6 @@ const Wheel = (host, tick, onStop) => {
   host.innerHTML=`<svg viewBox="-270 -270 540 540" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <radialGradient id="jade"><stop stop-color="#488074"/><stop offset="1" stop-color="#0c393b"/></radialGradient>
-    <radialGradient id="silk"><stop stop-color="#e4bd7d"/><stop offset=".6" stop-color="#fff2ce"/><stop offset="1" stop-color="#efd7a8"/></radialGradient>
     <linearGradient id="metal" x2=".6" y2="1"><stop stop-color="#9e682c"/><stop offset=".42" stop-color="#fff1a5"/><stop offset=".75" stop-color="#d39449"/><stop offset="1" stop-color="#ffdfa0"/></linearGradient>
   </defs>
   ${circle(261,'#112e30','url(#metal)',5)}${circle(255)}${circle(236)}
@@ -26,9 +37,9 @@ const Wheel = (host, tick, onStop) => {
     ${range(32,i=>group(i*11.25,'<path d="M0 -84 4 -77 0 -72 -4 -77Z" fill="#c39b50"/>'))}
   </g>
   <g id="needle" style="filter:drop-shadow(0 2px 3px #37150580)">
-    <path d="M0 -267 17 -243 0 -206 -17 -243Z" fill="#ac311f" stroke="#ffde91" stroke-width="3"/>
+    <path d="M0 -267 17 -243 0 -215 -17 -243Z" fill="#ac311f" stroke="#ffde91" stroke-width="3"/>
     <path d="M0 -254 6 -242 0 -224 -6 -242Z" fill="#ffdf91"/>
-    <path d="M0 -109 15 -68 0 -36 -15 -68Z" fill="#ac311f" stroke="#ffe192" stroke-width="3"/>
+    <path d="M0 -103 15 -68 0 -36 -15 -68Z" fill="#ac311f" stroke="#ffe192" stroke-width="3"/>
   </g>
   ${circle(71,'url(#jade)','url(#metal)',4)}${circle(64)}
   <g text-anchor="middle" fill="#ffe4a3" style="font:38px var(--brush)"><text id="hub" y="12">起转</text>
@@ -41,12 +52,34 @@ const Wheel = (host, tick, onStop) => {
   const xy=(r,a)=>[r*Math.sin(radians(a)),-r*Math.cos(radians(a))].join(' ')
   function sectors(s){
     parts=Game.odds(s)
+    if(!parts.length){
+      const medallion=circle(234,'url(#jade)')+range(12,i=>group(i*30,
+        '<path d="M0 -226 Q34 -172 0 -91 Q-34 -172 0 -226Z" stroke="#e9c783" fill="#ffcb720f"/>'))
+      host.querySelector('#slices').innerHTML=medallion
+      glyphs=[]
+      return
+    }
+    const palette={
+      growth:['#4b9873','#16543f'], loot:['#ffe79d','#dca451'],
+      mixed:['#aaba61','#62792c'],risk:['#dd7252','#9d322c']
+    }
     host.querySelector('#slices').innerHTML=parts.map(({width,center},i)=>{
-      const a=width/2
-      return group(center,`<path d="M0 0 L${xy(234,-a)}A234 234 0 0 1 ${xy(234,a)}Z" fill="url(#${i%2?'jade':'silk'})" stroke="#c08b46" stroke-width="2"/>
-      <path d="M${xy(225,-a+1)}A225 225 0 0 1 ${xy(225,a-1)}L${xy(88,a-2)}A88 88 0 0 0 ${xy(88,-a+2)}Z" fill="none" stroke="#b79053" opacity=".8"/>
-      <g transform="translate(0 -156)"><g class="glyph" fill="${i%2?'#ffebba':'#1a4743'}"><g transform="scale(${Math.min(1,width/40)})"><path transform="translate(-20 -46)" d="${motifs[i]}" stroke="${i%2?'#ecca83':'#a44a2a'}" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-      <text text-anchor="middle" style="font:34px var(--brush)" y="33">${Game.sectors[i]}</text></g></g></g>
+      const a=width/2, o=s.plan[i], color=Game.tone(o), [light,dark]=palette[color]
+      const ink=color==='loot'?'#452a15':'#fff4d3'
+      const glyph=color==='loot'?'#8d481f':'#ffdf95'
+      const size=Math.min(1,width/42)
+      const label=o.label.replace(/[^\u3400-\u9fff]/g,''), split=Math.ceil(label.length/2)
+      const lines=label.length>4||width<53?[label.slice(0,split),label.slice(split)]:[label]
+      const caption=o.pass===undefined?(width/3.6).toFixed(1)+'%':(o.pass?'成功 ':'失败 ')+Math.round(width/3.6)+'%'
+      const font=Math.min(26,105/Math.max(...lines.map(t=>t.length)))
+      return group(center,`<defs><radialGradient id="hue${i}" gradientUnits="userSpaceOnUse" cx="0" cy="-148" r="136"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></radialGradient></defs>
+      <path d="M0 0 L${xy(234,-a)}A234 234 0 ${width>180?1:0} 1 ${xy(234,a)}Z" fill="url(#hue${i})" stroke="#edc076" stroke-width="2"/>
+      <path d="M${xy(225,-a+1)}A225 225 0 ${width>182?1:0} 1 ${xy(225,a-1)}L${xy(88,a-2)}A88 88 0 ${width>184?1:0} 0 ${xy(88,-a+2)}Z" fill="none" stroke="#f3cf8c" opacity=".65"/>
+      <g transform="translate(0 -159)"><g class="glyph" fill="${ink}"><g transform="scale(${size})">
+      <path transform="translate(-13 -53) scale(.65)" d="${motifs[o.kind]}" stroke="${glyph}" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+      ${lines.map((t,j)=>`<text text-anchor="middle" style="font:bold ${font}px var(--serif)" y="${lines.length===1?10:-5+j*28}">${t}</text>`).join('')}
+      <text text-anchor="middle" style="font:bold 16px var(--serif)" y="45">${caption}</text>
+      </g></g></g>
       ${group(-a,'<path d="M0 -237l7 13-7 13-7-13Z" fill="#af4629" stroke="#ffdb84" stroke-width="2"/>')}`)
     }).join('')
     glyphs=host.querySelectorAll('.glyph')
@@ -81,22 +114,22 @@ const Wheel = (host, tick, onStop) => {
     reset(s){
       cancelAnimationFrame(frame);active=false;dragging=null
       sectors(s)
-      angle=parts[s.roll??0].center
+      angle=parts[s.roll??0]?.center??0
       face=0
       draw()
     },
     spin(){
       if(active)return
       active=true
-      const start=performance.now(), from=angle, distance=1080+Math.random()*360
+      const start=performance.now(), from=angle, profile=spinProfile()
       let last=index()
       function animate(now){
-        const t=Math.max(0,Math.min(1,(now-start)/4650))
-        speed=(1-t)**1.6
-        angle=from+distance*(1-(1-t)**2.6)
+        const current=motion(profile,now-start)
+        speed=current.speed
+        angle=from+current.distance
         draw()
         if(index()!==last){tick();last=index()}
-        if(t<1){frame=requestAnimationFrame(animate);return}
+        if(!current.done){frame=requestAnimationFrame(animate);return}
         active=false
         dragging=null
         onStop(index())

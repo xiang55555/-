@@ -12,7 +12,7 @@ for name, mime in [('brush.ttf', 'font/ttf'), ('mountains.png', 'image/png'), ('
     data = b64encode((root / path).read_bytes()).decode('ascii')
     css = css.replace('url('+path+')', 'url(data:'+mime+';base64,'+data+')')
 html = html.replace('<link rel="stylesheet" href="style.css">', '<style>'+css+'</style>')
-for name in ('engine.js', 'wheel.js', 'app.js'):
+for name in ('story.js', 'engine.js', 'wheel.js', 'app.js'):
     code = (root / name).read_text(encoding='utf-8')
     html = html.replace('<script src="'+name+'"></script>', '<script>'+code+'</script>')
 license_text = (root / 'assets/OFL.txt').read_text(encoding='utf-8')

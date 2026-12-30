@@ -22,10 +22,10 @@
     <div class="actions">
       <button class="start" id="start">开始游戏</button>
       <button id="continue" hidden>继续修行</button>
-      <button id="setup">绑定 AI 接口</button>
+      <div class="intro-links"><button id="setup">绑定 AI 接口</button><button id="book">世界观与提示词</button></div>
     </div>
   </div>
-  <footer>问道长生　·　电脑测试版　v0.1</footer>
+  <footer>问道长生　·　电脑测试版　v0.2</footer>
 </main>
 <main id="game" hidden>
   <header><button id="homeBtn" title="返回标题">问道长生</button><button id="time"></button><div id="health"></div><div id="tags"></div></header>
@@ -44,14 +44,15 @@
       <div id="lead"></div>
     </aside>
     <section class="paper" id="story">
-      <div class="between"><h2 id="chapter"></h2><button id="history" class="link">前尘回顾 ›</button></div>
+      <div class="between"><h2 id="chapter"></h2><button id="history" class="link">故事回顾 ›</button></div>
       <div id="narrative" aria-live="polite"></div>
-      <div id="decide"></div>
+      <div id="outcome"></div>
     </section>
   </div>
 </main>
 <dialog id="dialog"><div class="between"><h2 id="heading"></h2><button id="close" aria-label="关闭">×</button></div><div id="body"></div></dialog>
 <div id="toast" role="status"></div>
+<script src="story.js"></script>
 <script src="engine.js"></script>
 <script src="wheel.js"></script>
 <script src="app.js"></script>
